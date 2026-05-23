@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SENSURN — Planet of Senses</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap');
+    
+    :root {
+      --bg: #0a0f1e;
+      --accent: #ffd166;
+      --green: #4ade80;
+      --blue: #60a5fa;
+      --orange: #fb923c;
+      --purple: #c084fc;
+      --red: #f87171;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: #e0f2fe;
+      font-family: 'Press Start 2P', system-ui, sans-serif;
+      overflow: hidden;
+      image-rendering: pixelated;
+    }
+    
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+    
+    header {
+      display: none; /* hide the big HTML SENSURN title — it was appearing huge and in the way */
+    }
+    
+    .game-wrap {
+      position: relative;
+      border: 8px solid #1e2937;
+      border-radius: 4px;
+      box-shadow: 0 0 0 4px #0f172a, 0 20px 25px -5px rgb(0 0 0 / 0.5);
+      background: #020617;
+    }
+    
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      width: 640px;
+      height: 480px;
+      border: 6px solid #1e2937;
+    }
+    
+    .hud {
+      display: none; /* hidden — all important info now drawn inside the tight zoomed view or in dialogs */
+    }
+    
+    .hud-panel {
+      background: rgba(15, 23, 42, 0.92);
+      border: 3px solid #334155;
+      padding: 6px 10px;
+      pointer-events: auto;
+    }
+    
+    .party {
+      display: flex;
+      gap: 4px;
+    }
+    
+    .creature-icon {
+      width: 26px;
+      height: 26px;
+      border: 2px solid #475569;
+      background: #0f172a;
+      image-rendering: pixelated;
+      position: relative;
+    }
+    
+    .creature-icon.active {
+      border-color: #ffd166;
+      box-shadow: 0 0 0 2px #451a03;
+    }
+    
+    .lore-count {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #c084fc;
+    }
+    
+    .bottom-bar {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+    }
+    
+    .status {
+      background: rgba(15, 23, 42, 0.92);
+      border: 3px solid #334155;
+      padding: 4px 10px;
+      font-size: 9px;
+      pointer-events: auto;
+      min-width: 180px;
+    }
+    
+    .controls {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 3px solid #334155;
+      padding: 6px 10px;
+      font-size: 8px;
+      line-height: 1.3;
+      pointer-events: auto;
+    }
+    
+    .modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    
+    .modal.active { display: flex; }
+    
+    .modal-content {
+      background: #0f172a;
+      border: 6px solid #475569;
+      max-width: 520px;
+      width: 92%;
+      padding: 18px;
+      color: #e0f2fe;
+    }
+    
+    .modal h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: #ffd166;
+      border-bottom: 3px solid #334155;
+      padding-bottom: 6px;
+    }
+    
+    .modal p {
+      font-size: 11px;
+      line-height: 1.5;
+      margin: 8px 0;
+    }
+    
+    .btn {
+      font-family: 'Press Start 2P', system-ui, sans-serif;
+      background: #1e2937;
+      color: #e0f2fe;
+      border: 3px solid #475569;
+      padding: 8px 14px;
+      font-size: 10px;
+      cursor: pointer;
+      margin: 4px;
+    }
+    
+    .btn:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+    
+    .btn.primary {
+      background: #451a03;
+      border-color: #ffd166;
+      color: #ffd166;
+    }
+    
+    .lore-text {
+      background: #020617;
+      border: 3px solid #4ade80;
+      padding: 12px;
+      font-size: 11px;
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+    
+    .win-screen {
+      text-align: center;
+    }
+    
+    .win-screen h2 {
+      font-size: 18px;
+      color: #4ade80;
+    }
+    
+    .essence {
+      color: #ffd166;
+      font-weight: bold;
+    }
+    
+    .biome-label {
+      display: none; /* we draw a small version inside the canvas now for the zoomed-in retro feel */
+    }
+    
+    .creature-name {
+      position: absolute;
+      bottom: -18px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 7px;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SENSURN</h1>
+      <p class="tagline">THE PLANET OF SENSES</p>
+    </header>
+
+    <div class="game-wrap" id="game-wrap">
+      <canvas id="game" width="320" height="240"></canvas>
+      
+      <!-- HUD -->
+      <div class="hud">
+        <div class="hud-panel">
+          <div style="font-size:9px;color:#64748b;margin-bottom:2px;">YOUR SENSES</div>
+          <div class="party" id="party-hud"></div>
+        </div>
+        
+        <div class="hud-panel lore-count">
+          <span>📜 LORE</span>
+          <span id="lore-count">0/3</span>
+        </div>
+        
+        <div class="hud-panel">
+          <span style="color:#ffd166">✧ ESSENCE: <span id="essence">0</span></span>
+        </div>
+      </div>
+      
+      <div class="biome-label" id="biome-label">PLAINS OF SPLIZ</div>
+      
+      <div class="bottom-bar">
+        <div class="status" id="status">Find the five Sense Creatures. Use their powers to uncover the planet's secrets.</div>
+      </div>
+      
+      <!-- Controls moved below the game to avoid covering the view -->
+    </div>
+    
+    <!-- Top action buttons -->
+    <div style="margin: 12px 0 4px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; position:relative; z-index: 50;">
+      <button class="btn" onclick="showInstructions()">HOW TO PLAY</button>
+      <button class="btn" onclick="resetGame()">NEW JOURNEY</button>
+    </div>
+
+    <!-- Controls help - placed safely below the game -->
+    <div style="margin-bottom: 12px; font-size: 9px; color: #64748b; text-align: center; line-height: 1.5;">
+      <strong>Controls:</strong> Arrow keys / WASD = Move &nbsp;•&nbsp; SPACE = Talk / Recruit &nbsp;•&nbsp; B = Show Quest &nbsp;•&nbsp; R = Return to Hub
+    </div>
+  </div>
+
+  <!-- Modals (Quest-focused, no worldbuilding) -->
+  <div class="modal" id="dialog-modal">
+    <div class="modal-content">
+      <h2 id="dialog-title">MESSAGE FROM SENSURN</h2>
+      <div id="dialog-body" style="font-size:11px;line-height:1.6"></div>
+      <div style="margin-top:14px;text-align:right">
+        <button class="btn primary" onclick="closeDialog()">CONTINUE</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="modal" id="lore-modal">
+    <div class="modal-content">
+      <h2 id="lore-title">ANCIENT SENSE TABLET</h2>
+      <div id="lore-body" class="lore-text"></div>
+      <div style="margin-top:14px;text-align:right">
+        <button class="btn" onclick="closeLore()">CLOSE TABLET</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="modal" id="win-modal">
+    <div class="modal-content win-screen">
+      <h2>🌈 THE SENSES AWAKEN</h2>
+      <p style="font-size:12px">You have united the Five and read the three forgotten truths of Sensurn.</p>
+      <p style="font-size:11px">In the quiet between heartbeats, the Wysp stirs. The next Lightbane will find a planet that can finally <strong>feel</strong> again.</p>
+      <div style="margin:16px 0;font-size:10px;color:#4ade80">SENSURN REMEMBERS YOU, KEEPER.</div>
+      <button class="btn primary" onclick="resetGame();closeWin()">BEGIN ANOTHER CYCLE</button>
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // SENSURN — Quest-based Pokémon-style journey
+    // Smooth animated movement + proper paths + access rules
+    // ============================================
+    
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d', { alpha: true });
+    const TILE = 16;
+    const VIEW_W = 320;   // Stable view size that was working before
+    const VIEW_H = 240;
+    const MAP_W = 48;
+    const MAP_H = 36;
+    
+    // Game state
+    let state = {
+      player: {
+        tileX: 22,
+        tileY: 17,
+        realX: 22 * 16,
+        realY: 17 * 16,
+        animFrame: 0
+      },
+      recruited: [],
+      active: null,
+      loreFound: [],
+      essence: 12,
+      flags: {}
+    };
+    
+    // Keyboard
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (handleHotkey(e.key)) e.preventDefault(); });
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    
+    // Tile map: 0=plain/grass, 1=desert, 2=mountain, 3=wetland, 4=ring/asteroid, 5=hub path, 6=flower accent
+    let map = [];
+    let objects = []; // static + dynamic interactables
+    let visited = [];   // fog of war: 0 = unexplored (fog), 1 = seen
+    
+    // Creature definitions (from the 11 photos)
+    const CREATURES = {
+      glugle: {
+        id: 'glugle', name: 'GLUGLE', color: '#4ade80', biome: 'PLAINS',
+        desc: 'Taste the wind. Herbivore of the Spliz flowers. Nomads of the plains.',
+        ability: 'TASTE', abilityDesc: 'Detect hidden nectar & neutralize bitter vines',
+        icon: drawGlugleIcon
+      },
+      snifflet: {
+        id: 'snifflet', name: 'SNIFFLET', color: '#60a5fa', biome: 'WETLANDS',
+        desc: 'The Nose that found thought after the comet. Insectivore of Nezopolis.',
+        ability: 'SCENT', abilityDesc: 'Reveal invisible scent trails and secret paths',
+        icon: drawSniffletIcon
+      },
+      eykey: {
+        id: 'eykey', name: 'EYKEY', color: '#fbbf24', biome: 'DESERT',
+        desc: 'Agile dune hunters with sight that pierces the horizon. Baned by the light.',
+        ability: 'SIGHT', abilityDesc: 'Far-sight — reveal distant secrets and weak walls',
+        icon: drawEykeyIcon
+      },
+      blomper: {
+        id: 'blomper', name: 'BLOMPER', color: '#fb923c', biome: 'MOUNTAINS',
+        desc: 'Feel the bones of the world. Stone-eaters of the iron peaks.',
+        ability: 'QUAKE', abilityDesc: 'Move boulders & sense unstable ground',
+        icon: drawBlomperIcon
+      },
+      erblit: {
+        id: 'erblit', name: 'ERBLIT', color: '#c084fc', biome: 'THE RINGS',
+        desc: 'Builders of the asteroid cities. Changed forever by the Lightbane comet.',
+        ability: 'RING', abilityDesc: 'Create temporary bridges or climb high rings',
+        icon: drawErblitIcon
+      }
+    };
+    
+    const LORE = [
+      {
+        title: "THE LIGHTBANE COMET",
+        text: "In the year the sky bled violet, the Lightbane comet tore through the Rings of Sensurn. The Erblits were never the same — some say they were 'banned' from their old simple ways, others that they were banded with purpose. From that same light the Snifflets first tasted true thought inside the wet lands. The comet gave... and it took."
+      },
+      {
+        title: "THE FIVE WHO WERE CALLED",
+        text: "When the planet first felt pain, it did not scream. It exhaled five living sparks into the biomes:\n\nGLUGLE — to savor what is new\nSNIFFLET — to warn of what is wrong\nEYKEY — to witness what is far\nBLOMPER — to hold what is heavy\nERBLIT — to bind what is broken\n\nThey are the Senses of Sensurn. Without them the world is numb."
+      },
+      {
+        title: "THE SIXTH — WYSP",
+        text: "There is a sixth. Below the crust, in the quiet hum between heartbeats, the Wysp dream. They say only one who has united all five living Senses may ever hear them clearly. When the next Lightbane returns, the Wysp will rise... or the planet will finally fall silent. This is not just legend. It is memory."
+      }
+    ];
+    
+    // Simple pixel art drawing helpers (faithful to the notebook drawings)
+    // === Creature icons redrawn to exactly match your notebook drawings ===
+
+    // Glugle — exactly as drawn: red with large neck, 4 legs, huge tube-like mouth
+    function drawGlugleIcon(c, x, y, s=16) {
+      // Red body
+      c.fillStyle = '#f87171';
+      c.fillRect(x+3, y+4, 9, 8);
+
+      // Large neck extending forward
+      c.fillStyle = '#dc2626';
+      c.fillRect(x+10, y+5, 4, 3);
+
+      // Huge tube-like mouth at the end of the neck
+      c.fillStyle = '#b91c1c';
+      c.fillRect(x+13, y+4, 3, 5);     // outer tube
+      c.fillStyle = '#fee2e2';
+      c.fillRect(x+14, y+5, 2, 3);     // inner mouth
+
+      // 4 legs
+      c.fillStyle = '#7f1d1d';
+      c.fillRect(x+4, y+12, 2, 3);
+      c.fillRect(x+7, y+12, 2, 3);
+      c.fillRect(x+10, y+12, 2, 3);
+      c.fillRect(x+13, y+12, 2, 3);
+
+      // Small pixel details for notebook texture
+      c.fillStyle = '#fca5a5';
+      c.fillRect(x+4, y+5, 1, 1);
+      c.fillRect(x+8, y+6, 1, 1);
+      c.fillRect(x+5, y+9, 1, 1);
+    }
+
+    // Snifflet — blue, four legs, elephant trunk (exactly as described)
+    function drawSniffletIcon(c, x, y, s=16) {
+      c.fillStyle = '#60a5fa';
+      c.fillRect(x+3, y+4, 10, 7);
+      // elephant trunk nose
+      c.fillStyle = '#1e40af';
+      c.fillRect(x+11, y+6, 4, 2);
+      c.fillRect(x+13, y+7, 2, 2);
+      // four legs
+      c.fillStyle = '#1e3a8a';
+      c.fillRect(x+4, y+11, 2, 3);
+      c.fillRect(x+7, y+11, 2, 3);
+      c.fillRect(x+10, y+11, 2, 3);
+      c.fillRect(x+13, y+11, 2, 3);
+      // eyes
+      c.fillStyle = '#000';
+      c.fillRect(x+5, y+5, 1, 1);
+      c.fillRect(x+9, y+5, 1, 1);
+    }
+
+    // Eykey — yellow with two eyes on antennae (eye stalks, exactly as described)
+    function drawEykeyIcon(c, x, y, s=16) {
+      c.fillStyle = '#fbbf24';
+      c.fillRect(x+3, y+6, 10, 6);
+      // body
+      c.fillStyle = '#f59e0b';
+      c.fillRect(x+4, y+7, 8, 4);
+      // two eye stalks (antennae with eyes on top)
+      c.fillStyle = '#b45309';
+      c.fillRect(x+4, y+2, 1, 5);   // left stalk
+      c.fillRect(x+11, y+2, 1, 5);  // right stalk
+      // eyes on the ends of the stalks
+      c.fillStyle = '#0f172a';
+      c.fillRect(x+3, y+1, 3, 2);
+      c.fillRect(x+10, y+1, 3, 2);
+      c.fillStyle = '#f1f5f9';
+      c.fillRect(x+4, y+1, 1, 1);
+      c.fillRect(x+11, y+1, 1, 1);
+    }
+
+    // Blomper — 1 leg, 2 arms (as you described)
+    function drawBlomperIcon(c, x, y, s=16) {
+      c.fillStyle = '#fb923c';
+      c.fillRect(x+3, y+3, 10, 8);
+      // single central leg
+      c.fillStyle = '#c2410c';
+      c.fillRect(x+7, y+11, 2, 4);
+      // two arms
+      c.fillStyle = '#854d0e';
+      c.fillRect(x+1, y+5, 3, 2);
+      c.fillRect(x+12, y+5, 3, 2);
+      // rocky texture
+      c.fillStyle = '#7c2d12';
+      c.fillRect(x+4, y+4, 2, 2);
+      c.fillRect(x+10, y+4, 2, 2);
+    }
+
+    // Erblit — green with 2 antennae (as you described)
+    function drawErblitIcon(c, x, y, s=16) {
+      c.fillStyle = '#4ade80';
+      c.fillRect(x+3, y+5, 10, 7);
+      // two antennae on top
+      c.fillStyle = '#166534';
+      c.fillRect(x+4, y+1, 1, 5);
+      c.fillRect(x+11, y+1, 1, 5);
+      // little bulbs on antennae
+      c.fillStyle = '#22c55e';
+      c.fillRect(x+3, y+0, 2, 2);
+      c.fillRect(x+10, y+0, 2, 2);
+      // body detail
+      c.fillStyle = '#15803d';
+      c.fillRect(x+5, y+7, 6, 3);
+    }
+    
+    function drawPlayer(c, px, py) {
+      const x = px;
+      const y = py;
+      const t = Date.now() / 140;
+      const pulse = 0.75 + Math.sin(t) * 0.25;
+
+      // Strong purple psychic glow
+      c.strokeStyle = '#a855f7';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(x + 8, y + 8, 12 * pulse, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.arc(x + 8, y + 8, 8 * (0.9 + Math.sin(t * 1.4) * 0.1), 0, Math.PI * 2);
+      c.stroke();
+
+      // Shadow
+      c.fillStyle = 'rgba(15, 23, 42, 0.4)';
+      c.fillRect(x + 5, y + 14, 6, 3);
+
+      // === WYSP — purple, 2 legs, horn-ish nose (matching your drawings) ===
+      c.fillStyle = '#c084fc';
+      c.fillRect(x + 5, y + 4, 6, 7);
+      c.fillStyle = '#e0bbff';
+      c.fillRect(x + 6, y + 5, 2, 4);
+
+      c.fillStyle = '#c084fc';
+      c.fillRect(x + 5, y + 3, 6, 4);
+
+      // Horn nose
+      c.fillStyle = '#a855f7';
+      c.fillRect(x + 10, y + 5, 3, 2);
+      c.fillRect(x + 12, y + 4, 2, 1);
+
+      // Two legs
+      c.fillStyle = '#7c3aed';
+      c.fillRect(x + 5, y + 11, 2, 4);
+      c.fillRect(x + 9, y + 11, 2, 4);
+
+      // Details
+      c.fillStyle = '#f0abfc';
+      c.fillRect(x + 6, y + 4, 1, 1);
+      c.fillRect(x + 8, y + 6, 1, 1);
+      c.fillRect(x + 5, y + 8, 1, 1);
+      c.fillRect(x + 9, y + 8, 1, 1);
+
+      // Eyes
+      c.fillStyle = '#1e1b4b';
+      c.fillRect(x + 6, y + 5, 1, 1);
+      c.fillRect(x + 8, y + 5, 1, 1);
+    }
+    
+    function drawCreatureCompanion(c, id, px, py) {
+      if (!id) return;
+      const cr = CREATURES[id];
+      // Draw companion right next to the big Wysp (tight view)
+      const x = px + 11;
+      const y = py + 3;
+      cr.icon(c, x, y, 11);
+    }
+    
+    // ============================================
+    // REMADE MAP — Lots of winding paths (Pokémon route style)
+    // Clear corridors, no big open squares
+    // ============================================
+    function generateWorld() {
+      map = Array.from({length: MAP_H}, () => Array(MAP_W).fill(2)); // Start with walls
+
+      // Central starting hub (small safe area)
+      for (let y = 15; y <= 19; y++) for (let x = 20; x <= 27; x++) map[y][x] = 5;
+
+      // === WINDING PATHS (at least 2 tiles wide for good access) ===
+
+      // Route to PLAINS (west) - Glugle
+      for (let x = 8; x <= 20; x++) map[17][x] = 0;
+      for (let x = 8; x <= 20; x++) map[18][x] = 0;
+
+      // Big clearing for Glugle area
+      for (let y = 14; y <= 21; y++) for (let x = 5; x <= 12; x++) map[y][x] = 0;
+
+      // Route to DESERT (south)
+      for (let y = 19; y <= 30; y++) map[y][23] = 1;
+      for (let y = 19; y <= 30; y++) map[y][24] = 1;
+
+      // Desert clearing
+      for (let y = 26; y <= 32; y++) for (let x = 18; x <= 26; x++) map[y][x] = 1;
+
+      // Route to MOUNTAINS (north)
+      for (let y = 5; y <= 15; y++) map[y][23] = 2;
+      for (let y = 5; y <= 15; y++) map[y][24] = 2;
+
+      // Mountain area with paths
+      for (let y = 3; y <= 10; y++) for (let x = 18; x <= 28; x++) map[y][x] = 2;
+      // Carve paths through mountains
+      for (let x = 20; x <= 26; x++) map[7][x] = 5;
+
+      // Route to WETLANDS (east)
+      for (let x = 27; x <= 38; x++) map[17][x] = 3;
+      for (let x = 27; x <= 38; x++) map[18][x] = 3;
+
+      // Wetland area
+      for (let y = 14; y <= 23; y++) for (let x = 35; x <= 44; x++) map[y][x] = 3;
+
+      // Route to THE RINGS (northeast)
+      for (let y = 8; y <= 14; y++) map[y][32] = 4;
+      for (let y = 8; y <= 14; y++) map[y][33] = 4;
+
+      // Ring area
+      for (let y = 4; y <= 12; y++) for (let x = 35; x <= 45; x++) map[y][x] = 4;
+
+      // Light City / hub markers
+      const lightCities = [[23,17], [9,17], [23,7], [23,28], [39,17]];
+      lightCities.forEach(([x,y]) => { if (map[y]) map[y][x] = 5; });
+
+      // Fog of war
+      visited = Array.from({length: MAP_H}, () => Array(MAP_W).fill(0));
+
+      // === Recruitable Senses + objects (placed in open, reachable spots) ===
+      objects = [
+        {type:'recruit', id:'glugle',   x:9,  y:17, name:'Glugle'},
+        {type:'recruit', id:'snifflet', x:38, y:17, name:'Snifflet'},
+        {type:'recruit', id:'eykey',    x:23, y:28, name:'Eykey'},
+        {type:'recruit', id:'blomper',  x:23, y:7,  name:'Blomper'},
+        {type:'recruit', id:'erblit',   x:39, y:8,  name:'Erblit'},
+
+        {type:'lore', idx:0, x:6,  y:17, name:'Comet Tablet',   req:'erblit'},
+        {type:'lore', idx:1, x:23, y:30, name:'Origin Tablet',  req:'blomper'},
+        {type:'lore', idx:2, x:40, y:19, name:'Wysp Tablet',    req:'snifflet'},
+
+        {type:'boulder', x:15, y:17, moved:false},
+        {type:'vine',    x:12, y:17, cleared:false},
+
+        {type:'hub', x:23, y:17, name:'Light Hub'}
+      ];
+      ];
+    }
+    
+    function getTile(x, y) {
+      if (x<0||x>=MAP_W||y<0||y>=MAP_H) return 4;
+      return map[y][x];
+    }
+    
+    function getBiomeName(tx, ty) {
+      const t = getTile(tx, ty);
+      if (state.sanctuary.length > 4 && Math.random()<0.1) return 'RESTORING WILDS';
+      if (t===5) return 'LIGHT CITY';
+      if (t===0 || t===6) return 'PLAINS OF SPLIZ';
+      if (t===1) return 'DESERT DUNES';
+      if (t===2) return 'IRON MOUNTAINS';
+      if (t===3) return 'WETLANDS OF NEZOPOLIS';
+      if (t===4) return 'THE RINGS OF SENSURN';
+      return 'SENSURN';
+    }
+    
+    function isWalkable(tx, ty) {
+      const t = getTile(tx, ty);
+      // boulders block unless moved
+      const boulder = objects.find(o => o.type==='boulder' && o.x===tx && o.y===ty && !o.moved);
+      if (boulder) return false;
+      if (t === 2) return false; // mountains need quake or path
+      return true;
+    }
+
+    function revealAround(cx, cy, radius) {
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          const x = cx + dx;
+          const y = cy + dy;
+          if (x >= 0 && x < MAP_W && y >= 0 && y < MAP_H) {
+            const dist = Math.abs(dx) + Math.abs(dy);
+            if (dist <= radius) visited[y][x] = 1;
+          }
+        }
+      }
+    }
+
+    // === STRICT ACCESS RULE ===
+    // Every character/NPC must have a walkable path at least 1 tile wide from the starting hub
+    function hasClearPath(fromX, fromY, toX, toY) {
+      const visitedPath = Array.from({length: MAP_H}, () => Array(MAP_W).fill(false));
+      const queue = [[fromX, fromY]];
+      visitedPath[fromY][fromX] = true;
+
+      const dirs = [[0,1],[1,0],[0,-1],[-1,0]];
+
+      while (queue.length > 0) {
+        const [cx, cy] = queue.shift();
+        if (cx === toX && cy === toY) return true;
+
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) continue;
+          if (visitedPath[ny][nx]) continue;
+          if (!isWalkable(nx, ny)) continue;
+
+          visitedPath[ny][nx] = true;
+          queue.push([nx, ny]);
+        }
+      }
+      return false;
+    }
+
+    // Different lands unlock differently — recruiting the local Sense "attunes" and opens its territory
+    function unlockLand(creatureId) {
+      attuned[creatureId] = true;
+
+      // Each Sense opens unique parts of its land (paths, deep areas, special tiles)
+      if (creatureId === 'glugle') {
+        // Plains open up — clear some vine/blocked areas
+        for (let y = 12; y < 21; y++) for (let x = 6; x < 15; x++) if (map[y][x] === 6) map[y][x] = 0;
+      }
+      if (creatureId === 'snifflet') {
+        // Wetlands — open hidden channels
+        for (let y = 16; y < 24; y++) for (let x = 33; x < 42; x++) if (getTile(x, y) === 3) visited[y][x] = 1;
+      }
+      if (creatureId === 'eykey') {
+        // Desert — dunes become traversable
+        for (let y = 24; y < 32; y++) for (let x = 5; x < 14; x++) visited[y][x] = 1;
+      }
+      if (creatureId === 'blomper') {
+        // Mountains — high peaks open after strength attunement
+        for (let y = 3; y < 9; y++) for (let x = 12; x < 18; x++) map[y][x] = 5; // paths open
+      }
+      if (creatureId === 'erblit') {
+        // The Rings — asteroid cities become fully accessible
+        for (let y = 3; y < 12; y++) for (let x = 35; x < 44; x++) visited[y][x] = 1;
+      }
+    }
+    
+    // Render the world
+    function render() {
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.font = '6px "Press Start 2P"'; // tiny retro font for the zoomed-in UI
+      
+      // Classic Zelda-style lagged camera:
+      // Player can move around the current view a bit. The "world catches up" smoothly instead of the player being glued dead-center every single pixel.
+      const p = state.player;
+      const targetX = Math.max(0, Math.min(MAP_W * TILE - VIEW_W, p.tileX * TILE - VIEW_W / 2));
+      const targetY = Math.max(0, Math.min(MAP_H * TILE - VIEW_H, p.tileY * TILE - VIEW_H / 2));
+
+      // Gentle catch-up lag (tweak the 0.12 for more/less "floaty but pleasant" feel)
+      const LAG = 0.13;
+      cameraX += (targetX - cameraX) * LAG;
+      cameraY += (targetY - cameraY) * LAG;
+
+      const camX = Math.floor(cameraX);
+      const camY = Math.floor(cameraY);
+      
+      // Draw tiles
+      const startX = Math.floor(camX / TILE);
+      const startY = Math.floor(camY / TILE);
+      const endX = Math.min(MAP_W, startX + Math.ceil(VIEW_W / TILE) + 2);
+      const endY = Math.min(MAP_H, startY + Math.ceil(VIEW_H / TILE) + 2);
+      
+      for (let y = startY; y < endY; y++) {
+        for (let x = startX; x < endX; x++) {
+          const sx = x * TILE - camX;
+          const sy = y * TILE - camY;
+          const t = getTile(x, y);
+          
+          if (!visited[y] || visited[y][x] === 0) {
+            // Unexplored area fog — dark and mysterious
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(sx, sy, TILE, TILE);
+            ctx.strokeStyle = '#1e2937';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx, sy, TILE, TILE);
+            // very faint "uncharted" cross
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(sx+6, sy+6, 4, 4);
+          } else {
+            // Explored — normal tile
+            if (t === 0) { // plains
+              ctx.fillStyle = '#166534'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#4ade80'; ctx.fillRect(sx+2, sy+2, 4, 4); ctx.fillRect(sx+10, sy+9, 3, 3);
+            } else if (t === 1) { // desert
+              ctx.fillStyle = '#d97706'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#fcd34d'; ctx.fillRect(sx+1, sy+3, 5, 2); ctx.fillRect(sx+9, sy+11, 4, 2);
+            } else if (t === 2) { // mountains
+              ctx.fillStyle = '#78350f'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#854d0e'; ctx.fillRect(sx+2, sy+1, 12, 3);
+              ctx.fillStyle = '#451a03'; ctx.fillRect(sx+4, sy+6, 8, 8);
+            } else if (t === 3) { // wetlands
+              ctx.fillStyle = '#1e40af'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#3b82f6'; ctx.fillRect(sx+1, sy+4, 6, 5); ctx.fillRect(sx+8, sy+2, 5, 4);
+              ctx.fillStyle = '#166534'; ctx.fillRect(sx+3, sy+11, 4, 3);
+            } else if (t === 4) { // rings / asteroids
+              ctx.fillStyle = '#374151'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#6b7280'; ctx.fillRect(sx+2, sy+3, 5, 4);
+              ctx.fillStyle = '#9ca3af'; ctx.fillRect(sx+8, sy+9, 4, 3);
+            } else if (t === 5) { // light hub / city
+              ctx.fillStyle = '#1e3a8a'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#60a5fa'; ctx.fillRect(sx+3, sy+3, 10, 10);
+              ctx.fillStyle = '#e0f2fe'; ctx.fillRect(sx+6, sy+6, 4, 4);
+            } else if (t === 6) { // flower accent
+              ctx.fillStyle = '#166534'; ctx.fillRect(sx, sy, TILE, TILE);
+              ctx.fillStyle = '#f472b6'; ctx.fillRect(sx+5, sy+4, 6, 6);
+              ctx.fillStyle = '#eab308'; ctx.fillRect(sx+7, sy+6, 2, 2);
+            }
+          }
+        }
+      }
+      
+      // Draw objects
+      for (const obj of objects) {
+        const sx = obj.x * TILE - camX;
+        const sy = obj.y * TILE - camY;
+        if (sx < -TILE || sy < -TILE || sx > VIEW_W || sy > VIEW_H) continue;
+        
+        if (obj.type === 'recruit' && !state.recruited.includes(obj.id)) {
+          // creature waiting
+          const cr = CREATURES[obj.id];
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(sx+1, sy+1, TILE-2, TILE-2);
+          cr.icon(ctx, sx+2, sy+2, 12);
+          ctx.fillStyle = '#fff';
+          ctx.font = '10px "Press Start 2P"';
+          ctx.fillText('!', sx + TILE - 7, sy + 8);
+        }
+        if (obj.type === 'lore' && !state.loreFound.includes(obj.idx)) {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(sx+4, sy+3, 8, 10);
+          ctx.fillStyle = '#166534';
+          ctx.fillRect(sx+6, sy+5, 4, 6);
+        }
+        if (obj.type === 'crystal' && !obj.taken) {
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(sx+5, sy+4, 6, 8);
+          ctx.fillStyle = '#67e8f9';
+          ctx.fillRect(sx+6, sy+5, 4, 4);
+        }
+        if (obj.type === 'boulder' && !obj.moved) {
+          ctx.fillStyle = '#57534e';
+          ctx.fillRect(sx+1, sy+2, TILE-2, TILE-4);
+          ctx.fillStyle = '#78716c';
+          ctx.fillRect(sx+3, sy+4, 6, 4);
+        }
+        if (obj.type === 'vine' && !obj.cleared) {
+          ctx.fillStyle = '#166534';
+          ctx.fillRect(sx+2, sy+1, 12, 14);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(sx+4, sy+3, 8, 3);
+        }
+        if (obj.type === 'scent' && !obj.revealed) {
+          ctx.fillStyle = '#1e3a8a';
+          ctx.fillRect(sx+6, sy+6, 4, 4);
+        }
+        if (obj.type === 'wall' && obj.hp > 0) {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(sx, sy, TILE, TILE);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(sx+3, sy+3, 10, 10);
+        }
+        if (obj.type === 'hub') {
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(sx+5, sy+5, 6, 6);
+        }
+      }
+      
+      // Draw player + companion
+      const p = state.player;
+      const px = p.realX - camX;
+      const py = p.realY - camY;
+      drawPlayer(ctx, px, py);
+      if (state.active) drawCreatureCompanion(ctx, state.active, px, py);
+      
+      // Subtle sense aura when ability ready
+      if (state.active) {
+        ctx.strokeStyle = CREATURES[state.active].color + '44';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px + 8, py + 8, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      
+      // Tiny retro in-canvas HUD (since we are extremely zoomed in on the Wysp)
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(1, 1, 58, 11);
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText('WYSP', 3, 9);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(state.essence + '✧', 32, 9);
+
+      if (state.active) {
+        ctx.fillStyle = CREATURES[state.active].color;
+        ctx.fillText(CREATURES[state.active].name.slice(0,4), 3, 20);
+      }
+    }
+    
+    function updateHUD() {
+      // Party
+      const partyEl = document.getElementById('party-hud');
+      partyEl.innerHTML = '';
+      const order = ['glugle','snifflet','eykey','blomper','erblit'];
+      order.forEach(id => {
+        const div = document.createElement('div');
+        div.className = 'creature-icon' + (state.active === id ? ' active' : '');
+        if (state.recruited.includes(id)) {
+          const c = document.createElement('canvas');
+          c.width = 22; c.height = 22;
+          CREATURES[id].icon(c.getContext('2d'), 3, 3, 16);
+          div.appendChild(c);
+          div.onclick = () => { state.active = (state.active === id ? null : id); updateHUD(); };
+        } else {
+          div.style.background = '#1e2937';
+          div.style.borderStyle = 'dashed';
+        }
+        partyEl.appendChild(div);
+      });
+      
+      // Lore & Essence
+      document.getElementById('lore-count').textContent = `${state.loreFound.length}/3`;
+      document.getElementById('essence').textContent = state.essence;
+      
+      // Status text
+      const st = document.getElementById('status');
+      if (state.recruited.length === 0) {
+        st.textContent = 'The Five Senses await. Walk the biomes and listen.';
+      } else if (state.recruited.length < 5) {
+        st.textContent = `${state.recruited.length}/5 Senses awakened. The planet feels you.`;
+      } else if (state.loreFound.length < 3) {
+        st.textContent = 'All Senses united. Now seek the three forgotten truths.';
+      } else {
+        st.textContent = 'The Wysp stirs. Build the Beacon to complete the circle.';
+      }
+    }
+    
+    // Old movePlayer removed — replaced with smooth pixel movement system above
+    
+    function checkObjectInteractionsAt(tileX, tileY) {
+      for (const obj of objects) {
+        const dist = Math.abs(obj.x - tileX) + Math.abs(obj.y - tileY);
+        if (dist > 1) continue;
+        
+        if (obj.type === 'recruit' && !state.recruited.includes(obj.id)) {
+          recruitCreature(obj.id);
+        }
+        if (obj.type === 'lore' && !state.loreFound.includes(obj.idx)) {
+          if (!obj.req || state.recruited.includes(obj.req) || state.active === obj.req) {
+            discoverLore(obj.idx, obj);
+          } else {
+            showDialog('SEALED TABLET', `This tablet resonates with ${CREATURES[obj.req].name}. Bring that Sense here.`);
+          }
+        }
+        if (obj.type === 'crystal' && !obj.taken) {
+          obj.taken = true;
+          state.essence += 4;
+          showDialog('SENSE CRYSTAL', '+4 Essence. The planet offers a fragment of itself.');
+        }
+        if (obj.type === 'vine' && !obj.cleared && state.active === 'glugle') {
+          obj.cleared = true;
+          state.essence += 2;
+          showDialog('GLUGLE TASTE', 'The bitter vine melts away. Glugle smiles with satisfaction.');
+        }
+        if (obj.type === 'scent' && !obj.revealed && state.active === 'snifflet') {
+          obj.revealed = true;
+          state.essence += 2;
+          // open a hidden path
+          map[19][32] = 5;
+          showDialog('SNIFFLET SCENT', 'A hidden trail opens toward the Rings. The air carries memory.');
+        }
+        if (obj.type === 'wall' && obj.hp > 0 && state.active === 'eykey') {
+          obj.hp--;
+          if (obj.hp <= 0) {
+            showDialog('EYKEY SIGHT', 'A false wall crumbles. Beyond it lies an old Light City ruin.');
+            map[obj.y][obj.x] = 5;
+          } else {
+            showDialog('EYKEY SIGHT', 'You see the weak points. One more focused gaze...');
+          }
+        }
+        if (obj.type === 'hub' && !hubHintShown) {
+          hubHintShown = true;
+          showDialog('LIGHT HUB', 'You stand in the heart of a Light City. The Five once gathered here.\n\nPress B to check your current quest.');
+        }
+      }
+      updateHUD();
+    }
+    
+    function recruitCreature(id) {
+      const cr = CREATURES[id];
+      const q = getCurrentQuest();
+
+      // Quest-based Pokémon-style: follow the path. Only recruit the current target.
+      if (q && q.targetCreature !== id) {
+        showDialog('THE PATH AWAITS', `The ${cr.name} acknowledges the Wysp, but your current quest is with ${CREATURES[q.targetCreature].name}.\n\n${q.title}\n${q.desc}`);
+        return;
+      }
+
+      state.recruited.push(id);
+      if (!state.active) state.active = id;
+      state.essence += 8;
+
+      // small visual reaction near their home
+      const o = objects.find(o => o.id === id);
+      if (o) map[o.y][o.x] = 6;
+      
+      showDialog(`${cr.name} RECRUITED`, `${cr.desc}\n\nThe ${cr.name} now travels with the Wysp.`);
+      
+      advanceQuestIfComplete(id);
+      setTimeout(checkWinCondition, 600);
+    }
+    
+    function discoverLore(idx, obj) {
+      state.loreFound.push(idx);
+      state.essence += 10;
+      showLore(idx);
+      
+      // Mark as found
+      obj._found = true;
+      
+      // Special: after 2nd lore, open a ring path
+      if (state.loreFound.length === 2) {
+        map[7][30] = 5; // bridge to rings
+      }
+      checkWinCondition();
+    }
+    
+    function showLore(idx) {
+      const l = LORE[idx];
+      document.getElementById('lore-title').textContent = l.title;
+      document.getElementById('lore-body').textContent = l.text;
+      document.getElementById('lore-modal').classList.add('active');
+    }
+    
+    function closeLore() {
+      document.getElementById('lore-modal').classList.remove('active');
+      updateHUD();
+    }
+    
+    function showDialog(title, body) {
+      document.getElementById('dialog-title').textContent = title;
+      document.getElementById('dialog-body').innerHTML = body.replace(/\n/g, '<br>');
+      document.getElementById('dialog-modal').classList.add('active');
+    }
+    function closeDialog() {
+      document.getElementById('dialog-modal').classList.remove('active');
+      updateHUD();
+      render();
+    }
+    
+    // Worldbuilding and heavy RPG systems removed per request.
+    // This is now a focused, quest-based "catch the Senses" journey in the style of the original notebook drawings.
+
+    const QUESTS = [
+      { id: 0, title: "The First Whisper", desc: "The Plains call. Find Glugle among the Spliz flowers and help them.", targetCreature: 'glugle' },
+      { id: 1, title: "Scent of Thought", desc: "The Wetlands stir. Snifflet needs your help in the wet lands.", targetCreature: 'snifflet' },
+      { id: 2, title: "Eyes on the Horizon", desc: "The desert dunes. Eykey hunts alone — prove you can see what they see.", targetCreature: 'eykey' },
+      { id: 3, title: "Strength of Stone", desc: "The mountains rumble. Only Blomper can teach you the weight of the world.", targetCreature: 'blomper' },
+      { id: 4, title: "Rings of Change", desc: "The sky itself. Erblit waits among the asteroids for the one who can build bridges.", targetCreature: 'erblit' }
+    ];
+
+    function getCurrentQuest() {
+      return QUESTS[currentQuestIndex] || null;
+    }
+
+    function showCurrentQuest() {
+      const q = getCurrentQuest();
+      if (!q) {
+        showDialog('THE PATH AHEAD', 'All five Senses walk with the Wysp now. The final truths await.');
+        return;
+      }
+      const cr = CREATURES[q.targetCreature];
+      showDialog(q.title, `${q.desc}\n\nTarget: ${cr.name} (${cr.biome})\n\nProgress: ${state.recruited.length}/5 Senses reunited.`);
+    }
+
+    function advanceQuestIfComplete(justRecruitedId) {
+      const q = getCurrentQuest();
+      if (q && q.targetCreature === justRecruitedId) {
+        currentQuestIndex++;
+        const next = getCurrentQuest();
+        if (next) {
+          setTimeout(() => {
+            showDialog('QUEST UPDATED', `The ${CREATURES[justRecruitedId].name} walks with you.\n\nNew quest: ${next.title}\n${next.desc}`);
+          }, 800);
+        } else {
+          checkWinCondition();
+        }
+      }
+    }
+    
+    function handleHotkey(k) {
+      const key = k.toLowerCase();
+      if (['1','2','3','4','5'].includes(key)) {
+        const order = ['glugle','snifflet','eykey','blomper','erblit'];
+        const idx = parseInt(key)-1;
+        const id = order[idx];
+        if (state.recruited.includes(id)) {
+          state.active = (state.active === id ? null : id);
+          updateHUD();
+        }
+        return true;
+      }
+      if (key === 'b') {
+        // Show current quest (quest-based focus)
+        showCurrentQuest();
+        return true;
+      }
+      if (key === 'r') {
+        // return to hub + snap camera
+        const p = state.player;
+        p.tileX = 24;
+        p.tileY = 17;
+        p.realX = 24 * 16;
+        p.realY = 17 * 16;
+        p.isMoving = false;
+        cameraX = Math.max(0, Math.min(MAP_W * TILE - VIEW_W, p.tileX * TILE - VIEW_W / 2));
+        cameraY = Math.max(0, Math.min(MAP_H * TILE - VIEW_H, p.tileY * TILE - VIEW_H / 2));
+        render();
+        return true;
+      }
+      if (key === ' ' || key === 'e') {
+        // use active ability on nearest puzzle
+        useActiveAbility();
+        return true;
+      }
+      return false;
+    }
+    
+    function useActiveAbility() {
+      if (!state.active) {
+        showDialog('NO ACTIVE SENSE', 'Recruit a creature and select it (1-5) to use its power.');
+        return;
+      }
+      const p = state.player;
+      let used = false;
+      
+      for (const obj of objects) {
+        if (Math.abs(obj.x - p.x) + Math.abs(obj.y - p.y) > 2) continue;
+        
+        if (state.active === 'blomper' && obj.type === 'boulder' && !obj.moved) {
+          obj.moved = true; used = true; state.essence += 3;
+          showDialog('QUAKE', 'The ground answers. The boulder tumbles away.');
+        }
+        if (state.active === 'glugle' && obj.type === 'vine' && !obj.cleared) {
+          obj.cleared = true; used = true; state.essence += 2;
+          showDialog('TASTE', 'Bitter no more. The path opens.');
+        }
+        if (state.active === 'snifflet' && obj.type === 'scent' && !obj.revealed) {
+          obj.revealed = true; used = true; map[19][32] = 5;
+          showDialog('SCENT', 'A secret trail reveals itself toward the Rings.');
+        }
+        if (state.active === 'eykey' && obj.type === 'wall' && obj.hp > 0) {
+          obj.hp--; used = true;
+          if (obj.hp <= 0) { map[obj.y][obj.x] = 5; showDialog('SIGHT', 'The wall falls. An ancient plaza appears.'); }
+          else showDialog('SIGHT', 'You see the fracture lines...');
+        }
+        if (state.active === 'erblit' && (obj.type === 'lore' && obj.req === 'erblit')) {
+          // allow reaching the comet tablet
+          used = true;
+        }
+      }
+      if (!used) {
+        document.getElementById('status').textContent = `${CREATURES[state.active].ability} finds nothing here right now.`;
+      }
+      render();
+      updateHUD();
+    }
+    
+    function checkWinCondition() {
+      // Pure quest completion: Recruit all Five Senses + uncover the 3 lost truths
+      if (state.recruited.length === 5 && state.loreFound.length === 3) {
+        setTimeout(() => {
+          document.getElementById('win-modal').classList.add('active');
+        }, 400);
+      }
+    }
+    
+    function closeWin() {
+      document.getElementById('win-modal').classList.remove('active');
+    }
+    
+    let lastMoveTime = 0;
+    let hubHintShown = false;
+    let cameraX = 0, cameraY = 0;
+    let attuned = {};
+    let currentQuestIndex = 0;
+
+    // Simple reliable movement (reverted to working discrete style)
+    let lastMove = 0;
+    const MOVE_DELAY = 130;
+
+    function gameLoop() {
+      const now = Date.now();
+      
+      let dx = 0, dy = 0;
+      if (keys['arrowleft'] || keys['a']) dx = -1;
+      if (keys['arrowright'] || keys['d']) dx = 1;
+      if (keys['arrowup'] || keys['w']) dy = -1;
+      if (keys['arrowdown'] || keys['s']) dy = 1;
+
+      if ((dx || dy) && now - lastMove > MOVE_DELAY) {
+        if (dx && dy) dy = 0; // no diagonals
+        const p = state.player;
+        const nx = p.tileX + dx;
+        const ny = p.tileY + dy;
+
+        if (isWalkable(nx, ny)) {
+          p.tileX = nx;
+          p.tileY = ny;
+          p.realX = nx * 16;
+          p.realY = ny * 16;
+          p.animFrame = (p.animFrame + 1) % 4;
+
+          revealAround(nx, ny, 3);
+          checkObjectInteractionsAt(nx, ny);
+          lastMove = now;
+        }
+      }
+
+      render();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    }
+    
+    function showInstructions() {
+      alert(
+        "SENSURN — Quest-based adventure\n\n" +
+        "Controls:\n" +
+        "• Arrow keys / WASD : Move the Wysp\n" +
+        "• SPACE : Interact with creatures / recruit when on a quest\n" +
+        "• B : Show your current quest\n" +
+        "• R : Return to the central Light Hub\n\n" +
+        "Goal: Follow the quests to recruit all 5 Senses (Glugle, Snifflet, Eykey, Blomper, Erblit) and uncover the 3 ancient truths.\n\n" +
+        "Walk the paths, talk to the creatures, and complete their requests to progress."
+      );
+    }
+    
+    function resetGame() {
+      // fresh save
+      state = {
+        player: {
+          tileX: 22,
+          tileY: 17,
+          realX: 22 * 16,
+          realY: 17 * 16,
+          dirX: 0,
+          dirY: 0,
+          animFrame: 0,
+          isMoving: false
+        },
+        recruited: [],
+        active: null,
+        loreFound: [],
+        essence: 14,
+        flags: {}
+      };
+      generateWorld();
+      document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
+      updateHUD();
+      render();
+      document.getElementById('status').textContent = 'A new cycle begins. The Five are waiting.';
+    }
+    
+    // ============================================
+// AUDIO — cute 8-bit style sounds using Web Audio
+// ============================================
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      return audioCtx;
+    }
+    function playSound(type) {
+      try {
+        const ctx = getAudio();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        const f = ctx.createBiquadFilter();
+        o.type = 'square';
+        g.gain.value = 0.2;
+        f.type = 'lowpass';
+        f.frequency.value = 1200;
+        
+        let freq = 440, decay = 0.2;
+        
+        if (type === 'recruit') { freq = 660; decay = 0.6; o.type = 'sawtooth'; }
+        else if (type === 'ability') { freq = 880; decay = 0.25; }
+        else if (type === 'battle') { freq = 220; decay = 0.15; o.type = 'sawtooth'; }
+        else if (type === 'hit') { freq = 180; decay = 0.1; }
+        else if (type === 'wysp') { freq = 1320; decay = 1.2; o.type = 'sine'; f.frequency.value = 800; }
+        else if (type === 'crystal') { freq = 1040; decay = 0.4; }
+        
+        o.frequency.value = freq;
+        g.gain.value = (type === 'wysp' ? 0.08 : 0.18);
+        
+        const t = ctx.currentTime;
+        o.connect(f);
+        f.connect(g);
+        g.connect(ctx.destination);
+        o.start(t);
+        g.gain.linearRampToValueAtTime(0.0001, t + decay);
+        o.stop(t + decay + 0.1);
+      } catch(e) {}
+    }
+
+// ============================================
+// BATTLE SYSTEM (Pokémon-inspired, simple & fun)
+// ============================================
+    let currentBattle = null; // {wild: string, hp: number, maxHp: number, creature: string}
+    
+    const WILD_CREATURES = {
+      maglep: { name: 'Maglep', hp: 18, color: '#f59e0b', weakTo: 'eykey' },
+      blugnet: { name: 'Blugnet', hp: 14, color: '#1e40af', weakTo: 'snifflet' },
+      ironshard: { name: 'Ironshard', hp: 22, color: '#57534e', weakTo: 'blomper' },
+      ringmite: { name: 'Ringmite', hp: 16, color: '#7c3aed', weakTo: 'erblit' },
+      vinewisp: { name: 'Vinewisp', hp: 15, color: '#166534', weakTo: 'glugle' }
+    };
+    
+    function startBattle(wildType) {
+      const wild = WILD_CREATURES[wildType] || WILD_CREATURES.maglep;
+      currentBattle = {
+        wild: wildType,
+        name: wild.name,
+        hp: wild.hp,
+        maxHp: wild.hp,
+        playerCreature: state.active || state.recruited[0] || 'glugle'
+      };
+      
+      const modal = document.createElement('div');
+      modal.className = 'modal active';
+      modal.id = 'battle-modal';
+      modal.innerHTML = `
+        <div class="modal-content" style="max-width:460px">
+          <h2 style="color:#fb923c">WILD ${currentBattle.name.toUpperCase()} APPEARED!</h2>
+          <div style="display:flex;justify-content:space-between;margin:12px 0;font-size:11px">
+            <div><strong>${CREATURES[currentBattle.playerCreature].name}</strong><br>HP: <span id="player-hp">${CREATURES[currentBattle.playerCreature].name}</span></div>
+            <div style="text-align:right"><strong>${currentBattle.name}</strong><br>HP: <span id="wild-hp">${currentBattle.hp}/${currentBattle.maxHp}</span></div>
+          </div>
+          <div id="battle-log" style="background:#020617;border:3px solid #334155;padding:8px;font-size:10px;height:68px;overflow-y:auto;margin:8px 0;line-height:1.4"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap" id="battle-actions"></div>
+          <div style="margin-top:8px;text-align:right">
+            <button class="btn" onclick="endBattle(true)">FLEE</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      
+      renderBattleActions();
+      logBattle(`A wild ${currentBattle.name} blocks your path!`);
+      playSound('battle');
+    }
+    
+    function renderBattleActions() {
+      const container = document.getElementById('battle-actions');
+      if (!container || !currentBattle) return;
+      container.innerHTML = '';
+      
+      const moves = [
+        { label: 'SENSE STRIKE', type: 'strike' },
+        { label: 'BOND & BOOST', type: 'bond' },
+        { label: `${CREATURES[currentBattle.playerCreature].ability} POWER`, type: 'special' }
+      ];
+      
+      moves.forEach(move => {
+        const btn = document.createElement('button');
+        btn.className = 'btn primary';
+        btn.style.flex = '1';
+        btn.textContent = move.label;
+        btn.onclick = () => doBattleMove(move.type);
+        container.appendChild(btn);
+      });
+    }
+    
+    function logBattle(text) {
+      const log = document.getElementById('battle-log');
+      if (log) {
+        log.innerHTML = text + '<br>' + log.innerHTML;
+      }
+    }
+    
+    function doBattleMove(moveType) {
+      if (!currentBattle) return;
+      const wild = WILD_CREATURES[currentBattle.wild];
+      const playerCr = CREATURES[currentBattle.playerCreature];
+      let dmg = 4;
+      let log = '';
+      
+      if (moveType === 'strike') {
+        dmg = 5 + Math.floor(Math.random()*4);
+        log = `${playerCr.name} strikes!`;
+        playSound('hit');
+      } else if (moveType === 'bond') {
+        dmg = 3;
+        // heal a little flavor
+        log = `${playerCr.name} bonds with you — the wild creature hesitates.`;
+        playSound('ability');
+      } else if (moveType === 'special') {
+        dmg = 9;
+        log = `${playerCr.ability} surges!`;
+        if (wild.weakTo === currentBattle.playerCreature) dmg += 5;
+        playSound('ability');
+      }
+      
+      currentBattle.hp -= dmg;
+      logBattle(log + ` (-${dmg})`);
+      
+      // update UI
+      const wildHpEl = document.getElementById('wild-hp');
+      if (wildHpEl) wildHpEl.textContent = `${Math.max(0,currentBattle.hp)}/${currentBattle.maxHp}`;
+      
+      if (currentBattle.hp <= 0) {
+        logBattle(`${currentBattle.name} calms down! +4 Essence`);
+        state.essence += 4;
+        setTimeout(() => endBattle(false), 650);
+        return;
+      }
+      
+      // Wild counter-attack
+      setTimeout(() => {
+        if (!currentBattle) return;
+        const counter = 3 + Math.floor(Math.random()*3);
+        logBattle(`${currentBattle.name} lashes out! (-${counter} bond)`);
+        playSound('hit');
+        
+        // Very simple "bond" health — if too many hits, flee forced
+        if (Math.random() < 0.3) {
+          logBattle('Your Sense is getting tired...');
+        }
+        
+        // chance to end
+        if (Math.random() < 0.25) {
+          logBattle('The creature retreats!');
+          setTimeout(() => endBattle(false), 400);
+        }
+      }, 380);
+    }
+    
+    function endBattle(fled) {
+      const modal = document.getElementById('battle-modal');
+      if (modal) modal.remove();
+      currentBattle = null;
+      updateHUD();
+      render();
+      if (!fled) playSound('recruit');
+    }
+
+// ============================================
+// Boot
+    function start() {
+      try {
+        console.log('%c[Sensurn] Starting game...', 'color:#4ade80');
+        
+        generateWorld();
+        
+        const p = state.player;
+        p.tileX = 22;
+        p.tileY = 17;
+        p.realX = 22 * 16;
+        p.realY = 17 * 16;
+        p.animFrame = 0;
+        state.active = null;
+        
+        if (typeof revealAround === 'function') revealAround(22, 17, 6);
+        
+        cameraX = Math.max(0, Math.min(MAP_W * TILE - VIEW_W, p.tileX * TILE - VIEW_W / 2));
+        cameraY = Math.max(0, Math.min(MAP_H * TILE - VIEW_H, p.tileY * TILE - VIEW_H / 2));
+        
+        updateHUD();
+        render();
+        gameLoop();
+        
+        console.log('%c[Sensurn] Game started successfully.', 'color:#4ade80');
+        
+        setTimeout(() => {
+          if (state.recruited.length === 0) {
+            showDialog('WELCOME TO SENSURN', 'The planet breathes around you.\nWalk the paths and recruit the Five Senses.');
+          }
+        }, 800);
+        
+      } catch (err) {
+        console.error('[Sensurn] CRITICAL STARTUP ERROR:', err);
+        // Force something visible on the canvas
+        try {
+          ctx.fillStyle = '#4a0000';
+          ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+          ctx.fillStyle = '#ffdddd';
+          ctx.font = '10px monospace';
+          ctx.fillText('STARTUP ERROR - Check F12 Console', 10, 20);
+          ctx.fillText(err.message || 'Unknown error', 10, 35);
+        } catch(e) {}
+        
+        alert('Game failed to start.\n\nPlease open DevTools (F12) → Console tab, copy the red error, and paste it here.');
+      }
+    }
+    
+    // Touch support (simplified, no old movePlayer calls)
+    let touchStart = null;
+    canvas.addEventListener('touchstart', e => {
+      touchStart = {x: e.touches[0].clientX, y: e.touches[0].clientY};
+    });
+    canvas.addEventListener('touchend', e => {
+      if (!touchStart) return;
+      const dx = e.changedTouches[0].clientX - touchStart.x;
+      const dy = e.changedTouches[0].clientY - touchStart.y;
+      const absX = Math.abs(dx), absY = Math.abs(dy);
+      if (absX > 30 || absY > 30) {
+        // Simple discrete move for touch
+        const p = state.player;
+        const nx = p.tileX + (absX > absY ? (dx > 0 ? 1 : -1) : 0);
+        const ny = p.tileY + (absY > absX ? (dy > 0 ? 1 : -1) : 0);
+        if (isWalkable(nx, ny)) {
+          p.tileX = nx;
+          p.tileY = ny;
+          p.realX = nx * 16;
+          p.realY = ny * 16;
+          revealAround(nx, ny, 3);
+          checkObjectInteractionsAt(nx, ny);
+          render();
+          updateHUD();
+        }
+      } else {
+        // tap to interact
+        const p = state.player;
+        checkObjectInteractionsAt(p.tileX, p.tileY);
+      }
+      touchStart = null;
+    });
+    
+    window.onload = start;
+  </script>
+</body>
+</html>
